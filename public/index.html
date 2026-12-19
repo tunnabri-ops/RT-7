@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RT-7 Studio</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f4f5f7; --card:#fff; --text:#17191d; --muted:#5c6470; --line:#d9dde3; --accent:#2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121418; --card:#1b1e24; --text:#eef0f3; --muted:#9aa3af; --line:#2c313a; --accent:#5b8cff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px 4px; max-width:1180px; margin:0 auto; }
+  h1 { font-size:22px; margin:0; } p.sub { color:var(--muted); margin:4px 0 0; }
+  main { max-width:1180px; margin:0 auto; padding:16px 24px 32px; display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:860px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  button, select { font:inherit; padding:7px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  textarea { width:100%; min-height:420px; font:13px/1.55 ui-monospace, monospace; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); resize:vertical; }
+  img { width:100%; border-radius:8px; display:block; background:var(--bg); min-height:200px; }
+  #status { color:var(--muted); font-size:13px; margin-top:10px; white-space:pre-wrap; }
+  #status.error { color:#dc2626; }
+  label { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RT-7 Studio</h1>
+  <p class="sub">Edit the scene JSON, render a real ray-traced PNG. Spheres, planes, boxes, shadows and reflections — all computed locally.</p>
+</header>
+<main>
+  <section class="card">
+    <div class="row">
+      <label for="demo">Demo</label>
+      <select id="demo"></select>
+      <label for="size">Size</label>
+      <select id="size">
+        <option value="480x300">480 × 300</option>
+        <option value="720x450" selected>720 × 450</option>
+        <option value="960x600">960 × 600</option>
+      </select>
+      <button class="primary" id="render">Render</button>
+      <a id="download" download="rt7-render.png" hidden><button type="button">Download PNG</button></a>
+    </div>
+    <textarea id="scene" spellcheck="false" aria-label="Scene JSON"></textarea>
+  </section>
+  <section class="card">
+    <img id="preview" alt="Rendered scene preview">
+    <div id="status">Loading demos…</div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let demos = {};
+
+async function loadDemos() {
+  const res = await fetch('/api/demos');
+  demos = (await res.json()).demos;
+  for (const name of Object.keys(demos)) {
+    const opt = document.createElement('option');
+    opt.value = name; opt.textContent = name;
+    $('demo').appendChild(opt);
+  }
+  showDemo();
+}
+
+function showDemo() {
+  $('scene').value = JSON.stringify(demos[$('demo').value], null, 2);
+  render();
+}
+
+async function render() {
+  const status = $('status');
+  status.className = '';
+  let scene;
+  try { scene = JSON.parse($('scene').value); }
+  catch (err) { status.className = 'error'; status.textContent = 'JSON error: ' + err.message; return; }
+  const [width, height] = $('size').value.split('x').map(Number);
+  status.textContent = 'Rendering…';
+  const res = await fetch('/api/render', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scene, width, height }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    status.className = 'error';
+    status.textContent = 'Invalid scene:\n' + (data.errors || [data.error]).map((e) => '• ' + e).join('\n');
+    return;
+  }
+  $('preview').src = data.png;
+  const dl = $('download');
+  dl.href = data.png; dl.hidden = false;
+  status.textContent = `${data.width}×${data.height} · ${data.rays.toLocaleString()} rays · ${data.ms} ms`;
+}
+
+$('demo').addEventListener('change', showDemo);
+$('render').addEventListener('click', render);
+loadDemos().catch((err) => { $('status').className = 'error'; $('status').textContent = String(err); });
+</script>
+</body>
+</html>
