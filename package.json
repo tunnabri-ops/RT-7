@@ -1,0 +1,10 @@
+{
+  "name": "rt7",
+  "version": "1.0.0",
+  "description": "Render 3D scenes described as plain JSON: a zero-dependency CPU ray tracer with spheres, planes, boxes, shadows and reflections, a CLI, a local web studio and an MCP server for AI agents.",
+  "license": "MIT",
+  "bin": { "rt7": "src/cli.js" },
+  "scripts": { "start": "node src/cli.js serve", "test": "node --test" },
+  "engines": { "node": ">=18" },
+  "keywords": ["ray-tracing", "3d", "rendering", "scene-as-code", "ai-agents", "mcp", "local-first", "zero-dependency"]
+}

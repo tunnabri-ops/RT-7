@@ -1,0 +1,6 @@
+node_modules/
+*.log
+render.png
+render.ppm
+scene.json
+.DS_Store
